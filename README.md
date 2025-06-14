@@ -1,1 +1,1 @@
-# glicoguide-server
+# GlicoGuide Server
