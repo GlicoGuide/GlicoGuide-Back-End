@@ -171,4 +171,4 @@ if __name__ == '__main__':
     # Quando o aplicativo estiver em produção, vamos precisar de um servidor WSGI
     # como Gunicorn ou uWSGI para servir o aplicativo de forma robusta.
     # Para desenvolvimento, o servidor embutido do Flask é suficiente.
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    app.run(debug=True, host='0.0.0.0', port=5001)
