@@ -94,3 +94,8 @@ docs/GlicoFoto - Estrutura de Arquivos do Projeto.md
 # Temporary files
 *.tmp
 *.temp
+
+# Environment variables
+.env
+.env.*
+!.env.example

@@ -1,20 +1,18 @@
 from dotenv import load_dotenv
 load_dotenv()  # Carrega as variáveis de ambiente do arquivo .env
-
-
 from flask import Flask, jsonify, request # Importa o Flask e jsonify para criar a API
 import os # Importa o módulo os para manipulação de arquivos e diretórios
 from services.image_service import save_image # Importa a função do serviço
 from services.openai_service import analyze_meal_image, check_openai_connection, simple_chat_command
-from services.insulin_service import calcular_bolus
-from dotenv import load_dotenv  # Importa a função para carregar variáveis de ambiente
+#from dotenv import load_dotenv, Importa a função para carregar variáveis de ambiente
 from extensions import db
 from flask_migrate import Migrate
 from config import Config
-from flask_jwt_extended import JWTManager
+from flask_jwt_extended import JWTManager, jwt_required
 from blueprints.auth import auth_bp
-
-
+from blueprints.meals import meals_bp
+from blueprints.glycemia import glycemia_bp
+from blueprints.insulin import insulin_bp
 
 app = Flask(__name__)
 
@@ -34,6 +32,9 @@ db.init_app(app)
 Migrate(app, db)
 JWTManager(app)
 app.register_blueprint(auth_bp, url_prefix='/api/auth')
+app.register_blueprint(meals_bp, url_prefix='/api/meals')
+app.register_blueprint(glycemia_bp, url_prefix='/api/glycemia')
+app.register_blueprint(insulin_bp, url_prefix='/api/insulin')
 from models.user import User
 from models.meal import Meal
 from models.glycemia import GlycemiaRecord
@@ -78,6 +79,7 @@ def info():
     })
 
 @app.route('/check_openai_connection', methods=['GET'])
+@jwt_required()
 def check_openai_connection_route():
     """
     Rota para verificar a conexão com a API da OpenAI.
@@ -94,6 +96,7 @@ def check_openai_connection_route():
 
 
 @app.route('/upload_imagem', methods=['POST'])
+@jwt_required()
 def upload_imagem():
     """
     Rota para receber o upload de uma imagem.
@@ -126,6 +129,7 @@ def upload_imagem():
 
 
 @app.route('/analisar_refeicao', methods=['POST'])
+@jwt_required()
 def analisar_refeicao():
     """
     Rota para receber uma imagem de refeição, salvá-la e enviá-la para o ChatGPT
@@ -159,6 +163,7 @@ def analisar_refeicao():
         return jsonify({"error": "Tipo de arquivo não permitido. Apenas PNG, JPG, JPEG e GIF são aceitos."}), 400
 
 @app.route('/test_chatgpt_command', methods=['GET'])
+@jwt_required()
 def test_chatgpt_command():
     """
     Rota para fazer um comando simples no ChatGPT e retornar a resposta.
@@ -188,66 +193,6 @@ def test_chatgpt_command():
             "message": f"Erro ao testar comando do ChatGPT: {str(e)}"
         }), 500
 
-@app.route('/calcular_insulina', methods=['POST'])
-def calcular_insulina():
-    """
-    Recebe uma imagem de refeição + parâmetros glicêmicos do paciente,
-    analisa os carboidratos via GPT-4o e calcula a dose de insulina bolus.
-
-    Form-data esperado:
-        imagem          (arquivo)
-        glicemia_atual (float, mg/dL)
-        glicemia_alvo (float, mg/dL) — padrão: 100
-        ratio_carb (float, g/U) — padrão: 15
-        fator_correcao (float, mg/dL por unidade) — padrão: 40
-    """
-    if 'imagem' not in request.files:
-        return jsonify({"error": "Nenhum arquivo 'imagem' enviado na requisição."}), 400
-
-    file = request.files['imagem']
-
-    if file.filename == '':
-        return jsonify({"error": "Nenhum arquivo selecionado."}), 400
-
-    if not allowed_file(file.filename):
-        return jsonify({"error": "Tipo de arquivo não permitido. Apenas PNG, JPG, JPEG e GIF são aceitos."}), 400
-
-    glicemia_atual = request.form.get('glicemia_atual')
-    if not glicemia_atual:
-        return jsonify({"error": "Campo 'glicemia_atual' é obrigatório."}), 400
-
-    try:
-        glicemia_atual = float(glicemia_atual)
-        glicemia_alvo = float(request.form.get('glicemia_alvo', 100))
-        ratio_carb = float(request.form.get('ratio_carb', 15))
-        fator_correcao = float(request.form.get('fator_correcao', 40))
-    except ValueError:
-        return jsonify({"error": "Parâmetros numéricos inválidos."}), 400
-
-    try:
-        image_data = file.read()
-        analysis = analyze_meal_image(image_data)
-
-        if not analysis:
-            return jsonify({"error": "Falha ao analisar a imagem com a OpenAI."}), 500
-
-        total_carbs = analysis.get('total_carboidratos_g', 0)
-        insulina = calcular_bolus(
-            total_carboidratos_g=total_carbs,
-            glicemia_atual=glicemia_atual,
-            glicemia_alvo=glicemia_alvo,
-            ratio_carb=ratio_carb,
-            fator_correcao=fator_correcao
-        )
-
-        return jsonify({
-            "message": "Cálculo realizado com sucesso.",
-            "analise_refeicao": analysis,
-            "calculo_insulina": insulina
-        }), 200
-
-    except Exception as e:
-        return jsonify({"error": f"Erro interno do servidor: {str(e)}"}), 500
 
 
 if __name__ == '__main__':
