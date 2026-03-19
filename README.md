@@ -6,18 +6,19 @@ API Flask para gerenciamento de diabetes. Analisa fotos de refeições via GPT-4
 
 ## Stack
 
-- **Python 3.14** + **Flask**
+- **Python 3.13** + **Flask**
 - **PostgreSQL** + **SQLAlchemy** + **Flask-Migrate**
 - **OpenAI GPT-4o** para análise de imagens
 - **JWT** para autenticação
+- **Docker** + **Docker Compose**
 
 ---
 
 ## Estrutura do Projeto
 
 ```
-FlaskProject/
-├── app.py                  # Ponto de entrada, rotas principais
+glicoguide-server/
+├── app.py                  # Ponto de entrada e configuração
 ├── config.py               # Configurações (DB, JWT)
 ├── extensions.py           # Instância do SQLAlchemy (evita import circular)
 ├── models/
@@ -25,12 +26,17 @@ FlaskProject/
 │   ├── meal.py             # Models de refeição e itens
 │   └── glycemia.py         # Model de registro de glicemia
 ├── blueprints/
-│   └── auth.py             # Rotas de autenticação (register/login)
+│   ├── auth.py             # Rotas de autenticação (register/login)
+│   ├── meals.py            # Rotas de refeições (CRUD)
+│   ├── glycemia.py         # Rotas de glicemia (CRUD)
+│   └── insulin.py          # Análise de refeição + cálculo de insulina
 ├── services/
 │   ├── openai_service.py   # Integração com GPT-4o
 │   ├── insulin_service.py  # Cálculo de bolus de insulina
 │   └── image_service.py    # Upload de imagens
 ├── migrations/             # Histórico de migrations do banco
+├── Dockerfile              # Imagem da aplicação
+├── docker-compose.yml      # App + PostgreSQL
 └── .env                    # Variáveis de ambiente (não versionar)
 ```
 
@@ -40,15 +46,36 @@ FlaskProject/
 
 ```
 OPENAI_API_KEY=sua_chave_openai
-DATABASE_URL=postgresql://glicoguide_user:senha@localhost:5432/glicoguide
+DATABASE_URL=postgresql://glicoguide_user:senha@db:5432/glicoguide
 JWT_SECRET_KEY=sua_chave_jwt
+POSTGRES_USER=glicoguide_user
+POSTGRES_PASSWORD=sua_senha
+POSTGRES_DB=glicoguide
 ```
 
 ---
 
-## Como rodar
+## Como rodar com Docker
 
 ```bash
+# Subir app + banco
+docker-compose up -d
+
+# Rodar migrations
+docker-compose exec app flask --app app db upgrade
+```
+
+Servidor sobe em `http://localhost:5001`
+
+---
+
+## Como rodar localmente (sem Docker)
+
+```bash
+# Criar e ativar venv
+python3.13 -m venv .venv
+source .venv/bin/activate
+
 # Instalar dependências
 pip install -r requirements.txt
 
@@ -56,10 +83,8 @@ pip install -r requirements.txt
 flask --app app db upgrade
 
 # Iniciar servidor
-python app.py
+flask --app app run --port 5001
 ```
-
-Servidor sobe em `http://localhost:5001`
 
 ---
 
@@ -70,38 +95,28 @@ Servidor sobe em `http://localhost:5001`
 |--------|------|-----------|
 | GET | `/` | Boas-vindas |
 | GET | `/info` | Informações do app |
-| GET | `/check_openai_connection` | Verifica conexão com OpenAI |
-| GET | `/test_chatgpt_command` | Testa comando no ChatGPT |
 | POST | `/api/auth/register` | Cadastro de usuário |
 | POST | `/api/auth/login` | Login, retorna token JWT |
 
-### Protegidas (requerem JWT) — a implementar
+### Protegidas (requerem `Authorization: Bearer <token>`)
 | Método | Rota | Descrição |
 |--------|------|-----------|
+| POST | `/api/insulin/calcular` | Analisa refeição via GPT-4o e calcula insulina |
+| POST | `/api/meals` | Salva refeição manualmente no banco |
+| GET | `/api/meals` | Histórico de refeições do usuário |
+| POST | `/api/glycemia` | Registra medição de glicemia |
+| GET | `/api/glycemia` | Histórico de glicemia do usuário |
 | POST | `/upload_imagem` | Upload de imagem |
-| POST | `/analisar_refeicao` | Analisa refeição via GPT-4o |
-| POST | `/calcular_insulina` | Calcula dose de insulina |
-| POST | `/api/meals` | Salva refeição no banco |
-| GET | `/api/meals` | Histórico de refeições |
-| POST | `/api/glycemia` | Registra glicemia |
-| GET | `/api/glycemia` | Histórico de glicemia |
+| POST | `/analisar_refeicao` | Analisa refeição sem salvar |
+| GET | `/check_openai_connection` | Verifica conexão com OpenAI |
+| GET | `/test_chatgpt_command` | Testa comando no ChatGPT |
 
 ---
 
 ## Banco de Dados
 
-### Tabelas criadas
+### Tabelas
 - `users` — usuários com senha hasheada
 - `meals` — refeições analisadas
-- `meal_items` — itens individuais de cada refeição
+- `meals_items` — itens individuais de cada refeição
 - `glycemia_records` — registros de glicemia
-
----
-
-## O que falta para o MVP
-
-- [ ] Proteger rotas com `@jwt_required`
-- [ ] Salvar refeições analisadas no banco
-- [ ] Endpoint de histórico de refeições
-- [ ] Endpoint de registro de glicemia
-- [ ] Containerizar com Docker
