@@ -96,6 +96,7 @@ docs/GlicoFoto - Estrutura de Arquivos do Projeto.md
 *.temp
 
 # Environment variables
-.env
+# .env incluído intencionalmente (repositório privado)
 .env.*
+!.env
 !.env.example
