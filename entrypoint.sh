@@ -1,7 +1,4 @@
 #!/bin/sh
-echo "Aguardando banco de dados..."
-sleep 5
-
 echo "Rodando migrations..."
 flask db upgrade
 
