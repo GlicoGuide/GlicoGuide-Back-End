@@ -1,3 +1,5 @@
+
+
 # GlicoGuide Server
 
 API Flask para gerenciamento de diabetes. Analisa fotos de refeições via GPT-4o, estima carboidratos e calcula dose de insulina bolus.
@@ -57,15 +59,33 @@ POSTGRES_DB=glicoguide
 
 ## Como rodar com Docker
 
-```bash
-# Subir app + banco
-docker-compose up -d
+> **Pré-requisito:** ter [Docker](https://www.docker.com/products/docker-desktop) instalado. Não precisa instalar Python nem PostgreSQL — tudo roda dentro do container.
 
-# Rodar migrations
-docker-compose exec app flask --app app db upgrade
+```bash
+# 1. Clonar o repositório
+git clone git@github.com:WillianAsouz4/Back-endglicoguide.git
+cd Back-endglicoguide
+
+# 2. Subir tudo (app + PostgreSQL)
+docker-compose up --build
 ```
 
-Servidor sobe em `http://localhost:5001`
+O que acontece automaticamente:
+- PostgreSQL sobe na porta `5432`
+- Migrations são aplicadas
+- Servidor Flask inicia na porta `5001`
+
+Servidor disponível em `http://localhost:5001`
+
+Para rodar em segundo plano:
+```bash
+docker-compose up --build -d
+```
+
+Para parar:
+```bash
+docker-compose down
+```
 
 ---
 
