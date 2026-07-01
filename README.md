@@ -1,5 +1,3 @@
-
-
 # GlicoGuide Server
 
 API Flask para gerenciamento de diabetes. Analisa fotos de refeições via GPT-4o, estima carboidratos e calcula dose de insulina bolus.
@@ -10,7 +8,7 @@ API Flask para gerenciamento de diabetes. Analisa fotos de refeições via GPT-4
 
 - **Python 3.13** + **Flask**
 - **PostgreSQL** + **SQLAlchemy** + **Flask-Migrate**
-- **OpenAI GPT-4o** para análise de imagens
+- **OpenAI GPT-4o** para análise de imagens e chat
 - **JWT** para autenticação
 - **Docker** + **Docker Compose**
 
@@ -19,37 +17,48 @@ API Flask para gerenciamento de diabetes. Analisa fotos de refeições via GPT-4
 ## Estrutura do Projeto
 
 ```
-glicoguide-server/
-├── app.py                  # Ponto de entrada e configuração
-├── config.py               # Configurações (DB, JWT)
-├── extensions.py           # Instância do SQLAlchemy (evita import circular)
-├── models/
-│   ├── user.py             # Model de usuário
-│   ├── meal.py             # Models de refeição e itens
-│   └── glycemia.py         # Model de registro de glicemia
+Back-endglicoguide/
+├── app.py                  → Ponto de entrada e configuração
+├── config.py               → Configurações (DB, JWT) lidas do .env
+├── extensions.py           → Instância única do SQLAlchemy
+├── requirements.txt        → Dependências Python
+├── Dockerfile              → Imagem da aplicação
+├── docker-compose.yml      → App + PostgreSQL
+├── entrypoint.sh           → Inicialização do container (aplica migrations)
+│
 ├── blueprints/
-│   ├── auth.py             # Rotas de autenticação (register/login)
-│   ├── meals.py            # Rotas de refeições (CRUD)
-│   ├── glycemia.py         # Rotas de glicemia (CRUD)
-│   └── insulin.py          # Análise de refeição + cálculo de insulina
+│   ├── auth.py             → /api/auth/*
+│   ├── glycemia.py         → /api/glycemia
+│   ├── meals.py            → /api/meals
+│   ├── insulin.py          → /api/insulin/calcular
+│   └── chat.py             → /api/chat/mensagem
+│
+├── models/
+│   ├── user.py             → Tabela users
+│   ├── meal.py             → Tabelas meals e meals_items
+│   └── glycemia.py         → Tabela glycemia_records
+│
 ├── services/
-│   ├── openai_service.py   # Integração com GPT-4o
-│   ├── insulin_service.py  # Cálculo de bolus de insulina
-│   └── image_service.py    # Upload de imagens
-├── migrations/             # Histórico de migrations do banco
-├── Dockerfile              # Imagem da aplicação
-├── docker-compose.yml      # App + PostgreSQL
-└── .env                    # Variáveis de ambiente (não versionar)
+│   ├── openai_service.py   → GPT-4o: análise de imagem + chat
+│   ├── insulin_service.py  → Cálculo de bolus
+│   └── image_service.py    → Upload de imagens
+│
+├── migrations/             → Histórico de migrações Alembic
+│
+└── docs/
+    ├── api.md              → Referência completa da API
+    ├── conceitos.md        → Conceitos técnicos do projeto
+    └── glicoguide estrutura.md → Arquitetura completa
 ```
 
 ---
 
-## Variáveis de Ambiente (.env)
+## Variáveis de Ambiente (`.env`)
 
-```
+```env
 OPENAI_API_KEY=sua_chave_openai
 DATABASE_URL=postgresql://glicoguide_user:senha@db:5432/glicoguide
-JWT_SECRET_KEY=sua_chave_jwt
+JWT_SECRET_KEY=sua_chave_jwt_longa_e_secreta
 POSTGRES_USER=glicoguide_user
 POSTGRES_PASSWORD=sua_senha
 POSTGRES_DB=glicoguide
@@ -59,31 +68,35 @@ POSTGRES_DB=glicoguide
 
 ## Como rodar com Docker
 
-> **Pré-requisito:** ter [Docker](https://www.docker.com/products/docker-desktop) instalado. Não precisa instalar Python nem PostgreSQL — tudo roda dentro do container.
+> **Pré-requisito:** ter [Docker](https://www.docker.com/products/docker-desktop) instalado.
 
 ```bash
 # 1. Clonar o repositório
 git clone git@github.com:WillianAsouz4/Back-endglicoguide.git
 cd Back-endglicoguide
 
-# 2. Subir tudo (app + PostgreSQL)
+# 2. Copiar e preencher as variáveis de ambiente
+cp .env.example .env   # edite com suas chaves
+
+# 3. Subir tudo (app + PostgreSQL)
 docker-compose up --build
 ```
 
 O que acontece automaticamente:
 - PostgreSQL sobe na porta `5432`
-- Migrations são aplicadas
+- Migrations são aplicadas via `entrypoint.sh`
 - Servidor Flask inicia na porta `5001`
 
 Servidor disponível em `http://localhost:5001`
 
-Para rodar em segundo plano:
 ```bash
+# Rodar em segundo plano
 docker-compose up --build -d
-```
 
-Para parar:
-```bash
+# Ver logs
+docker-compose logs -f
+
+# Parar
 docker-compose down
 ```
 
@@ -99,7 +112,7 @@ source .venv/bin/activate
 # Instalar dependências
 pip install -r requirements.txt
 
-# Rodar migrations
+# Aplicar migrations
 flask --app app db upgrade
 
 # Iniciar servidor
@@ -108,7 +121,7 @@ flask --app app run --port 5001
 
 ---
 
-## Rotas disponíveis
+## Rotas da API
 
 ### Públicas
 | Método | Rota | Descrição |
@@ -116,27 +129,35 @@ flask --app app run --port 5001
 | GET | `/` | Boas-vindas |
 | GET | `/info` | Informações do app |
 | POST | `/api/auth/register` | Cadastro de usuário |
-| POST | `/api/auth/login` | Login, retorna token JWT |
+| POST | `/api/auth/login` | Login → retorna token JWT |
 
-### Protegidas (requerem `Authorization: Bearer <token>`)
+### Protegidas (`Authorization: Bearer <token>`)
 | Método | Rota | Descrição |
 |--------|------|-----------|
-| POST | `/api/insulin/calcular` | Analisa refeição via GPT-4o e calcula insulina |
-| POST | `/api/meals` | Salva refeição manualmente no banco |
-| GET | `/api/meals` | Histórico de refeições do usuário |
-| POST | `/api/glycemia` | Registra medição de glicemia |
-| GET | `/api/glycemia` | Histórico de glicemia do usuário |
-| POST | `/upload_imagem` | Upload de imagem |
-| POST | `/analisar_refeicao` | Analisa refeição sem salvar |
-| GET | `/check_openai_connection` | Verifica conexão com OpenAI |
-| GET | `/test_chatgpt_command` | Testa comando no ChatGPT |
+| POST | `/api/insulin/calcular` | Analisa foto com GPT-4o e calcula insulina |
+| GET | `/api/meals` | Histórico de refeições |
+| POST | `/api/meals` | Salvar refeição manualmente |
+| GET | `/api/glycemia` | Histórico de glicemia |
+| POST | `/api/glycemia` | Registrar glicemia (retorna alerta clínico) |
+| POST | `/api/chat/mensagem` | Chat com Glico AI |
+
+Para detalhes completos de cada endpoint (body, resposta, erros, exemplos), consulte [`docs/api.md`](./docs/api.md).
 
 ---
 
 ## Banco de Dados
 
-### Tabelas
-- `users` — usuários com senha hasheada
-- `meals` — refeições analisadas
-- `meals_items` — itens individuais de cada refeição
-- `glycemia_records` — registros de glicemia
+| Tabela | Descrição |
+|--------|-----------|
+| `users` | Usuários com senha hasheada |
+| `meals` | Refeições analisadas ou inseridas manualmente |
+| `meals_items` | Itens individuais de cada refeição |
+| `glycemia_records` | Registros de glicemia |
+
+---
+
+## Documentação
+
+- [`docs/api.md`](./docs/api.md) — referência completa da API com exemplos
+- [`docs/glicoguide estrutura.md`](./docs/glicoguide%20estrutura.md) — arquitetura dos dois projetos
+- [`docs/conceitos.md`](./docs/conceitos.md) — conceitos técnicos aplicados

@@ -1,6 +1,7 @@
-œ# GlicoGuide API — Documentação para Frontend
+# GlicoGuide API — Referência
 
-**Base URL:** `http://localhost:5001`
+**Base URL dev:** `http://localhost:5001`
+**Base URL prod:** `https://<app>.up.railway.app`
 **Formato:** JSON (exceto uploads, que usam `multipart/form-data`)
 
 ---
@@ -16,8 +17,6 @@ A API usa **JWT (JSON Web Token)**. O fluxo é:
 Authorization: Bearer <token>
 ```
 
-> Salve o token no `localStorage` ou gerenciador de estado após o login.
-
 ---
 
 ## Índice
@@ -28,12 +27,15 @@ Authorization: Bearer <token>
 - [Insulina](#insulina)
   - [Analisar foto e calcular dose](#post-apiinsulincalcular)
 - [Refeições](#refeições)
-  - [Salvar refeição manualmente](#post-apimeals)
-  - [Listar refeições](#get-apimeals)
+  - [Salvar manualmente](#post-apimeals)
+  - [Listar histórico](#get-apimeals)
 - [Glicemia](#glicemia)
   - [Registrar medição](#post-apiglycemia)
   - [Listar histórico](#get-apiglycemia)
-- [Utilitários](#utilitários)
+- [Chat com IA](#chat-com-ia)
+  - [Enviar mensagem](#post-apichatmensagem)
+- [Erros](#tratamento-de-erros)
+- [Tabela resumo](#tabela-resumo-de-rotas)
 
 ---
 
@@ -65,16 +67,6 @@ Cria um novo usuário.
 | 400 | Campo obrigatório ausente |
 | 409 | Email já cadastrado |
 
-**Exemplo (JS)**
-```js
-const res = await fetch('http://localhost:5001/api/auth/register', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ name: 'João', email: 'joao@email.com', password: '123456' })
-})
-const data = await res.json()
-```
-
 ---
 
 ### POST /api/auth/login
@@ -102,35 +94,25 @@ Autentica e retorna o token JWT.
 | 400 | Campo obrigatório ausente |
 | 401 | Email ou senha inválidos |
 
-**Exemplo (JS)**
-```js
-const res = await fetch('http://localhost:5001/api/auth/login', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ email: 'joao@email.com', password: '123456' })
-})
-const { token } = await res.json()
-localStorage.setItem('token', token)
-```
-
 ---
 
 ## Insulina
 
 ### POST /api/insulin/calcular
 
-**Rota principal do app.** Recebe a foto de uma refeição, usa IA (GPT-4o) para identificar os alimentos e estimar carboidratos, e calcula a dose de insulina bolus.
+**Rota principal do app.** Recebe a foto de uma refeição, usa GPT-4o para identificar alimentos e estimar carboidratos, e calcula a dose de insulina bolus.
 
 > Envia como `multipart/form-data`, não como JSON.
 
 **Campos do formulário**
-| Campo | Tipo | Obrigatório | Padrão |
-|-------|------|-------------|--------|
-| `imagem` | arquivo (PNG, JPG, JPEG) | Sim | — |
-| `glicemia_atual` | número (mg/dL) | Sim | — |
-| `glicemia_alvo` | número (mg/dL) | Não | 100 |
-| `ratio_carb` | número (g por unidade) | Não | 15 |
-| `fator_correcao` | número (mg/dL por unidade) | Não | 40 |
+| Campo | Tipo | Obrigatório | Padrão | Descrição |
+|-------|------|-------------|--------|-----------|
+| `imagem` | arquivo (PNG, JPG, JPEG) | Sim | — | Foto da refeição |
+| `glicemia_atual` | número (mg/dL) | Sim | — | Glicemia medida agora |
+| `glicemia_alvo` | número (mg/dL) | Não | 100 | Meta glicêmica |
+| `ratio_carb` | número (g/U) | Não | 15 | Gramas de carbo por unidade de insulina |
+| `fator_correcao` | número (mg/dL/U) | Não | 40 | Quanto 1U reduz a glicemia |
+| `peso_prato_g` | número (g) | Não | — | Peso total do prato para calibrar estimativa da IA |
 
 **Resposta 200**
 ```json
@@ -154,6 +136,7 @@ localStorage.setItem('token', token)
       "total_carboidratos_g": 60,
       "glicemia_atual_mgdl": 180,
       "glicemia_alvo_mgdl": 100,
+      "peso_prato_g": 350,
       "ratio_carb": 15,
       "fator_correcao": 40
     }
@@ -168,26 +151,20 @@ localStorage.setItem('token', token)
 | 400 | Valores numéricos inválidos |
 | 500 | Falha na análise com a IA |
 
-**Exemplo (JS)**
-```js
-const token = localStorage.getItem('token')
+**Exemplo (React Native)**
+```ts
+const form = new FormData();
+form.append('imagem', { uri: imagemUri, type: 'image/jpeg', name: 'prato.jpg' } as any);
+form.append('glicemia_atual', '180');
+form.append('peso_prato_g', '350');   // opcional
 
-const form = new FormData()
-form.append('imagem', arquivo)          // arquivo do <input type="file">
-form.append('glicemia_atual', '180')
-form.append('glicemia_alvo', '100')     // opcional
-form.append('ratio_carb', '15')         // opcional
-form.append('fator_correcao', '40')     // opcional
-
-const res = await fetch('http://localhost:5001/api/insulin/calcular', {
+const res = await fetch(`${BASE_URL}/api/insulin/calcular`, {
   method: 'POST',
-  headers: { 'Authorization': `Bearer ${token}` },
-  body: form
-})
-const data = await res.json()
-
-// data.analise_refeicao.componentes  → lista de alimentos detectados
-// data.calculo_insulina.bolus_total_u → dose total a aplicar
+  headers: { Authorization: `Bearer ${token}` },
+  body: form,
+});
+const data = await res.json();
+// data.calculo_insulina.bolus_total_u → dose total
 ```
 
 ---
@@ -226,30 +203,6 @@ Salva uma refeição manualmente (sem foto/IA).
 }
 ```
 
-**Erros**
-| Status | Motivo |
-|--------|--------|
-| 400 | `total_carboidratos_g` ou `bolus_total_u` ausentes |
-
-**Exemplo (JS)**
-```js
-const token = localStorage.getItem('token')
-
-const res = await fetch('http://localhost:5001/api/meals', {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-    'Authorization': `Bearer ${token}`
-  },
-  body: JSON.stringify({
-    total_carboidratos_g: 60,
-    bolus_total_u: 4.0,
-    observation: 'Almoço'
-  })
-})
-const data = await res.json()
-```
-
 ---
 
 ### GET /api/meals
@@ -263,6 +216,8 @@ Retorna o histórico de refeições do usuário logado.
     "id": 1,
     "total_carboidratos_g": 60,
     "bolus_total_u": 4.0,
+    "glicemia_atual_mgdl": 180,
+    "peso_prato_g": 350,
     "observation": "Almoço",
     "created_at": "2026-03-19T15:00:00",
     "componentes": [
@@ -272,62 +227,47 @@ Retorna o histórico de refeições do usuário logado.
 ]
 ```
 
-**Exemplo (JS)**
-```js
-const token = localStorage.getItem('token')
-
-const res = await fetch('http://localhost:5001/api/meals', {
-  headers: { 'Authorization': `Bearer ${token}` }
-})
-const meals = await res.json()
-```
-
 ---
 
 ## Glicemia
 
 ### POST /api/glycemia
 
-Registra uma medição de glicemia.
+Registra uma medição de glicemia. A resposta inclui um campo `alerta` com a classificação clínica do valor.
 
 **Body**
 ```json
 {
-  "valor_mgdl": 120
+  "valor_mgdl": 320
 }
 ```
-
-| Campo | Tipo | Obrigatório |
-|-------|------|-------------|
-| `valor_mgdl` | número (mg/dL) | Sim |
 
 **Resposta 201**
 ```json
 {
-  "message": "Glicemia registrada com sucesso.",
-  "id": 1
+  "id": 42,
+  "valor_mgdl": 320,
+  "created_at": "2026-05-15T15:00:00",
+  "alerta": {
+    "nivel": "critica",
+    "mensagem": "Glicemia muito alta (320 mg/dL). Verifique com seu médico."
+  }
 }
 ```
+
+**Faixas de alerta**
+| Faixa (mg/dL) | Nível | Descrição |
+|---|---|---|
+| < 70 | `hipoglicemia` | Glicemia muito baixa — risco imediato |
+| 70 – 99 | `normal` | Normal em jejum |
+| 100 – 180 | `atencao` | Aceitável pós-refeição |
+| 181 – 250 | `alta` | Hiperglicemia moderada |
+| > 250 | `critica` | Hiperglicemia severa — risco alto |
 
 **Erros**
 | Status | Motivo |
 |--------|--------|
-| 400 | `valor_mgdl` ausente |
-
-**Exemplo (JS)**
-```js
-const token = localStorage.getItem('token')
-
-const res = await fetch('http://localhost:5001/api/glycemia', {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-    'Authorization': `Bearer ${token}`
-  },
-  body: JSON.stringify({ valor_mgdl: 120 })
-})
-const data = await res.json()
-```
+| 400 | `valor_mgdl` ausente ou inválido |
 
 ---
 
@@ -341,60 +281,71 @@ Retorna o histórico de glicemia do usuário logado.
   {
     "id": 1,
     "valor_mgdl": 120,
-    "created_at": "2026-03-19T15:00:00"
+    "created_at": "2026-03-19T15:00:00",
+    "alerta": {
+      "nivel": "atencao",
+      "mensagem": "Glicemia dentro do aceitável pós-refeição."
+    }
   }
 ]
 ```
 
-**Exemplo (JS)**
-```js
-const token = localStorage.getItem('token')
-
-const res = await fetch('http://localhost:5001/api/glycemia', {
-  headers: { 'Authorization': `Bearer ${token}` }
-})
-const records = await res.json()
-```
-
 ---
 
-## Utilitários
+## Chat com IA
 
-Rotas auxiliares, principalmente para debug durante o desenvolvimento.
+### POST /api/chat/mensagem
 
-### GET /check_openai_connection
+Envia uma mensagem ao Glico AI. O modelo usa GPT-4o com contexto de saúde do usuário (glicemia recente e refeições) para personalizar as respostas.
 
-Verifica se a integração com a IA está funcionando.
-
-**Resposta 200**
+**Body**
 ```json
-{ "status": "Conexão com OpenAI estabelecida com sucesso!" }
+{
+  "mensagem": "Posso comer massa hoje à noite?",
+  "historico": [
+    { "role": "user", "content": "Minha glicemia estava 180 antes do almoço." },
+    { "role": "assistant", "content": "Entendido! Vou considerar isso nas minhas respostas." }
+  ]
+}
 ```
 
----
-
-### GET /test_chatgpt_command
-
-Envia um prompt de texto para o ChatGPT e retorna a resposta.
-
-**Query param:** `prompt` (opcional)
-
-```
-GET /test_chatgpt_command?prompt=Qual+a+capital+do+Brasil
-```
+| Campo | Tipo | Obrigatório | Descrição |
+|-------|------|-------------|-----------|
+| `mensagem` | string | Sim | Mensagem atual do usuário |
+| `historico` | array | Não | Histórico da conversa para contexto |
 
 **Resposta 200**
 ```json
 {
-  "status": "success",
-  "requested_prompt": "Qual a capital do Brasil?",
-  "chatgpt_response": "A capital do Brasil é Brasília."
+  "resposta": "Com a sua glicemia de 180 antes do almoço, massas podem elevar bastante. Prefira porções pequenas (100–150g) e combine com proteína para reduzir o pico glicêmico."
 }
+```
+
+**Erros**
+| Status | Motivo |
+|--------|--------|
+| 400 | `mensagem` ausente |
+| 500 | Falha ao obter resposta da IA |
+
+**Exemplo (React Native)**
+```ts
+const res = await fetch(`${BASE_URL}/api/chat/mensagem`, {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${token}`,
+  },
+  body: JSON.stringify({
+    mensagem: 'Posso comer massa hoje à noite?',
+    historico: historicoAtual,
+  }),
+});
+const { resposta } = await res.json();
 ```
 
 ---
 
-## Tratamento de erros no frontend
+## Tratamento de erros
 
 Padrão de resposta para todos os erros:
 
@@ -402,34 +353,25 @@ Padrão de resposta para todos os erros:
 { "message": "Descrição do erro." }
 ```
 
-Sugestão de handler genérico:
+Handler sugerido no React Native:
 
-```js
-async function apiRequest(url, options = {}) {
-  const token = localStorage.getItem('token')
-
-  const res = await fetch(url, {
+```ts
+async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${BASE_URL}${path}`, {
     ...options,
     headers: {
-      ...options.headers,
-      ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-    }
-  })
+      ...(options.headers as Record<string, string>),
+      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+    },
+  });
 
-  if (res.status === 401) {
-    // token expirado → redirecionar para login
-    localStorage.removeItem('token')
-    window.location.href = '/login'
-    return
-  }
-
-  const data = await res.json()
+  const data = await res.json();
 
   if (!res.ok) {
-    throw new Error(data.message || 'Erro na requisição')
+    throw new Error(data.message || `Erro ${res.status}`);
   }
 
-  return data
+  return data as T;
 }
 ```
 
@@ -440,11 +382,10 @@ async function apiRequest(url, options = {}) {
 | Método | Rota | Auth | Descrição |
 |--------|------|------|-----------|
 | POST | `/api/auth/register` | Não | Cadastro |
-| POST | `/api/auth/login` | Não | Login (retorna token) |
+| POST | `/api/auth/login` | Não | Login (retorna token JWT) |
 | POST | `/api/insulin/calcular` | Sim | Analisar foto + calcular insulina |
 | POST | `/api/meals` | Sim | Salvar refeição manualmente |
 | GET | `/api/meals` | Sim | Listar refeições |
-| POST | `/api/glycemia` | Sim | Registrar glicemia |
+| POST | `/api/glycemia` | Sim | Registrar glicemia (retorna alerta) |
 | GET | `/api/glycemia` | Sim | Listar glicemia |
-| GET | `/check_openai_connection` | Sim | Verificar IA (debug) |
-| GET | `/test_chatgpt_command` | Sim | Testar prompt (debug) |
+| POST | `/api/chat/mensagem` | Sim | Chat com Glico AI |

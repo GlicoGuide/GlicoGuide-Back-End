@@ -1,246 +1,204 @@
-GlicoFoto - Estrutura de Arquivos do Projeto
+# GlicoGuide — Estrutura do Projeto
 
-glicofoto/
-│
-├── docs/                                    # Documentação do projeto
-│   ├── pesquisa_de_mercado.md
-│   ├── prd_diabetes_app.md
-│   ├── system_design.md
-│   ├── architect.plantuml
-│   ├── class_diagram.plantuml
-│   ├── sequence_diagram.plantuml
-│   ├── er_diagram.plantuml
-│   ├── ui_navigation.plantuml
-│   └── file_tree.md
-│
-├── backend/                                 # Flask API Service
-│   ├── Dockerfile
-│   ├── requirements.txt
-│   ├── gunicorn.conf.py
-│   ├── .env.example
-│   ├── .flaskenv
-│   │
-│   ├── app/
-│   │   ├── __init__.py                      # Flask app factory (create_app)
-│   │   ├── config.py                        # Configurações (dev, staging, prod)
-│   │   ├── extensions.py                    # Inicialização: db, migrate, jwt, redis, ma
-│   │   │
-│   │   ├── models/                          # SQLAlchemy Models
-│   │   │   ├── __init__.py
-│   │   │   ├── user.py                      # User model
-│   │   │   ├── food.py                      # Food, FoodCategory models
-│   │   │   ├── meal.py                      # Meal, MealItem models
-│   │   │   ├── favorite.py                  # UserFavorite model
-│   │   │   ├── feedback.py                  # RecognitionFeedback model
-│   │   │   └── glycemia.py                  # GlycemiaRecord model
-│   │   │
-│   │   ├── schemas/                         # Marshmallow Schemas
-│   │   │   ├── __init__.py
-│   │   │   ├── auth_schema.py               # Register, Login schemas
-│   │   │   ├── user_schema.py               # Profile schemas
-│   │   │   ├── food_schema.py               # Food CRUD schemas
-│   │   │   ├── meal_schema.py               # Meal CRUD schemas
-│   │   │   └── recognition_schema.py        # Recognition result schemas
-│   │   │
-│   │   ├── blueprints/                      # Flask Blueprints (Routes)
-│   │   │   ├── __init__.py
-│   │   │   ├── auth.py                      # /api/v1/auth/*
-│   │   │   ├── users.py                     # /api/v1/users/*
-│   │   │   ├── foods.py                     # /api/v1/foods/*
-│   │   │   ├── meals.py                     # /api/v1/meals/*
-│   │   │   └── recognize.py                 # /api/v1/recognize/*
-│   │   │
-│   │   ├── services/                        # Business Logic Layer
-│   │   │   ├── __init__.py
-│   │   │   ├── auth_service.py              # Registro, login, JWT, password reset
-│   │   │   ├── user_service.py              # CRUD de perfil
-│   │   │   ├── food_service.py              # CRUD de alimentos, busca, favoritos
-│   │   │   ├── meal_service.py              # CRUD de refeições, resumos
-│   │   │   ├── recognition_service.py       # Pipeline de reconhecimento de imagem
-│   │   │   └── nutrition_service.py         # Seed TACO/USDA, cálculos nutricionais
-│   │   │
-│   │   ├── ai/                              # Camada de IA/ML
-│   │   │   ├── __init__.py
-│   │   │   ├── food_classifier.py           # MobileNetV2 fine-tuned
-│   │   │   ├── multi_detector.py            # YOLOv8 fine-tuned
-│   │   │   ├── image_preprocessor.py        # Resize, normalize, to_tensor
-│   │   │   └── models/                      # Arquivos de modelo (.pt, .onnx)
-│   │   │       ├── food_classifier_v1.pt
-│   │   │       └── food_detector_v1.pt
-│   │   │
-│   │   ├── utils/                           # Utilitários
-│   │   │   ├── __init__.py
-│   │   │   ├── s3_client.py                 # Upload/download de imagens AWS S3
-│   │   │   ├── email_service.py             # Envio de emails (recuperação de senha)
-│   │   │   ├── decorators.py                # Custom decorators (rate limit, etc.)
-│   │   │   └── helpers.py                   # Funções auxiliares
-│   │   │
-│   │   └── errors/                          # Error handlers
-│   │       ├── __init__.py
-│   │       └── handlers.py                  # Custom error responses (400, 401, 404, 500)
-│   │
-│   ├── migrations/                          # Flask-Migrate (Alembic)
-│   │   └── versions/
-│   │
-│   ├── seeds/                               # Dados iniciais
-│   │   ├── taco_data.csv                    # Tabela TACO exportada
-│   │   ├── usda_complement.json             # Dados USDA complementares
-│   │   ├── categories.json                  # Categorias de alimentos
-│   │   └── seed_database.py                 # Script de seed
-│   │
-│   └── tests/                               # Testes (pytest)
-│       ├── __init__.py
-│       ├── conftest.py                      # Fixtures (app, client, db, auth headers)
-│       ├── test_auth.py
-│       ├── test_foods.py
-│       ├── test_meals.py
-│       ├── test_recognition.py
-│       └── test_models.py
-│
-├── mobile/                                  # React Native App
-│   ├── package.json
-│   ├── tsconfig.json
-│   ├── babel.config.js
-│   ├── metro.config.js
-│   ├── app.json
-│   ├── .env.example
-│   │
-│   ├── src/
-│   │   ├── App.tsx                          # Entry point
-│   │   │
-│   │   ├── navigation/                      # React Navigation
-│   │   │   ├── AppNavigator.tsx             # Root navigator (Auth + Main)
-│   │   │   ├── AuthStack.tsx                # Login, Register, ForgotPassword
-│   │   │   ├── MainTabs.tsx                 # Tab navigator (Home, Camera, Search, Profile)
-│   │   │   ├── HomeStack.tsx                # Home tab stack
-│   │   │   ├── CameraStack.tsx              # Camera tab stack
-│   │   │   ├── SearchStack.tsx              # Search tab stack
-│   │   │   └── ProfileStack.tsx             # Profile tab stack
-│   │   │
-│   │   ├── screens/                         # Telas
-│   │   │   ├── auth/
-│   │   │   │   ├── LoginScreen.tsx
-│   │   │   │   ├── RegisterScreen.tsx
-│   │   │   │   ├── ForgotPasswordScreen.tsx
-│   │   │   │   └── OnboardingScreen.tsx
-│   │   │   │
-│   │   │   ├── home/
-│   │   │   │   ├── HomeScreen.tsx           # Resumo diário + lista de refeições
-│   │   │   │   ├── MealDetailScreen.tsx     # Detalhes de uma refeição
-│   │   │   │   ├── ManualMealScreen.tsx     # Registro manual de refeição
-│   │   │   │   ├── HistoryScreen.tsx        # Histórico semanal/mensal
-│   │   │   │   └── GlycemiaScreen.tsx       # Registro de glicemia
-│   │   │   │
-│   │   │   ├── camera/
-│   │   │   │   ├── CameraScreen.tsx         # Captura de foto
-│   │   │   │   ├── RecognitionResultScreen.tsx  # Resultado do reconhecimento
-│   │   │   │   ├── AdjustItemScreen.tsx     # Ajuste de porção/correção
-│   │   │   │   └── CorrectFoodScreen.tsx    # Buscar alimento correto
-│   │   │   │
-│   │   │   ├── search/
-│   │   │   │   ├── SearchScreen.tsx         # Busca de alimentos
-│   │   │   │   ├── FoodDetailScreen.tsx     # Detalhes do alimento
-│   │   │   │   └── NewFoodScreen.tsx        # Cadastro de alimento
-│   │   │   │
-│   │   │   └── profile/
-│   │   │       ├── ProfileScreen.tsx        # Perfil do usuário
-│   │   │       └── EditProfileScreen.tsx    # Editar perfil
-│   │   │
-│   │   ├── components/                      # Componentes reutilizáveis
-│   │   │   ├── common/
-│   │   │   │   ├── Button.tsx
-│   │   │   │   ├── Input.tsx
-│   │   │   │   ├── Card.tsx
-│   │   │   │   ├── Loading.tsx
-│   │   │   │   ├── ErrorMessage.tsx
-│   │   │   │   └── EmptyState.tsx
-│   │   │   │
-│   │   │   ├── food/
-│   │   │   │   ├── FoodCard.tsx             # Card de alimento (busca)
-│   │   │   │   ├── FoodListItem.tsx         # Item de lista de alimento
-│   │   │   │   ├── CategoryGrid.tsx         # Grid de categorias
-│   │   │   │   └── PortionSlider.tsx        # Slider de ajuste de porção
-│   │   │   │
-│   │   │   ├── meal/
-│   │   │   │   ├── MealCard.tsx             # Card de refeição (home)
-│   │   │   │   ├── MealItemRow.tsx          # Linha de item na refeição
-│   │   │   │   ├── DailySummaryCard.tsx     # Card de resumo diário
-│   │   │   │   └── CarbProgressBar.tsx      # Barra de progresso de carbs
-│   │   │   │
-│   │   │   └── recognition/
-│   │   │       ├── RecognizedFoodCard.tsx    # Card de alimento reconhecido
-│   │   │       ├── ConfidenceBadge.tsx       # Badge de confiança (%)
-│   │   │       └── BoundingBoxOverlay.tsx    # Overlay de bounding boxes na foto
-│   │   │
-│   │   ├── services/                        # Camada de comunicação com API
-│   │   │   ├── api.ts                       # Axios instance configurada
-│   │   │   ├── authService.ts               # Chamadas /auth/*
-│   │   │   ├── foodService.ts               # Chamadas /foods/*
-│   │   │   ├── mealService.ts               # Chamadas /meals/*
-│   │   │   └── recognitionService.ts        # Chamadas /recognize/*
-│   │   │
-│   │   ├── store/                           # Estado global (Context API ou Zustand)
-│   │   │   ├── AuthContext.tsx              # Contexto de autenticação
-│   │   │   ├── MealContext.tsx              # Contexto de refeições do dia
-│   │   │   └── FoodCacheContext.tsx         # Contexto de cache local
-│   │   │
-│   │   ├── hooks/                           # Custom hooks
-│   │   │   ├── useAuth.ts
-│   │   │   ├── useFoods.ts
-│   │   │   ├── useMeals.ts
-│   │   │   └── useRecognition.ts
-│   │   │
-│   │   ├── database/                        # SQLite local (offline)
-│   │   │   ├── database.ts                  # Inicialização SQLite
-│   │   │   ├── foodsLocalDB.ts              # CRUD local de alimentos
-│   │   │   └── syncService.ts               # Sincronização com backend
-│   │   │
-│   │   ├── types/                           # TypeScript types/interfaces
-│   │   │   ├── user.ts
-│   │   │   ├── food.ts
-│   │   │   ├── meal.ts
-│   │   │   ├── recognition.ts
-│   │   │   └── api.ts
-│   │   │
-│   │   ├── utils/                           # Utilitários
-│   │   │   ├── constants.ts                 # Constantes (API_URL, etc.)
-│   │   │   ├── formatters.ts                # Formatação de datas, números
-│   │   │   ├── validators.ts                # Validação de formulários
-│   │   │   └── carbCalculator.ts            # Cálculos de carboidratos
-│   │   │
-│   │   └── theme/                           # Design system
-│   │       ├── colors.ts
-│   │       ├── typography.ts
-│   │       ├── spacing.ts
-│   │       └── index.ts
-│   │
-│   ├── android/                             # Código nativo Android
-│   ├── ios/                                 # Código nativo iOS
-│   │
-│   └── __tests__/                           # Testes
-│       ├── screens/
-│       ├── components/
-│       └── services/
-│
-├── docker-compose.yml                       # Orquestração: Flask + PostgreSQL + Redis
-├── docker-compose.dev.yml                   # Override para desenvolvimento
-├── .gitignore
-├── README.md
-└── Makefile                                 # Comandos úteis (make dev, make test, make seed)
+Visão geral da arquitetura dos dois repositórios que compõem o GlicoGuide.
 
-Resumo da Estrutura
-Diretório 	Propósito 	Tecnologia
-docs/ 	Documentação completa do projeto 	Markdown + PlantUML
-backend/ 	API Service RESTful 	Python, Flask, SQLAlchemy, PyTorch
-backend/app/models/ 	Modelos de dados (ORM) 	SQLAlchemy
-backend/app/schemas/ 	Serialização e validação 	Marshmallow
-backend/app/blueprints/ 	Rotas HTTP 	Flask Blueprints
-backend/app/services/ 	Lógica de negócio 	Python
-backend/app/ai/ 	Pipeline de IA/ML 	PyTorch, YOLOv8
-backend/seeds/ 	Dados iniciais (TACO, categorias) 	CSV, JSON
-backend/tests/ 	Testes automatizados 	pytest
-mobile/src/screens/ 	Telas do app 	React Native, TypeScript
-mobile/src/components/ 	Componentes reutilizáveis 	React Native
-mobile/src/services/ 	Comunicação com API 	Axios
-mobile/src/store/ 	Estado global 	Context API / Zustand
-mobile/src/database/ 	Cache offline 	SQLite
+---
+
+## Repositórios
+
+| Repositório | Tecnologia | Descrição |
+|---|---|---|
+| `Back-endglicoguide` | Python / Flask | API REST + integração GPT-4o |
+| `glicoguideapp` | React Native / TypeScript | App mobile iOS e Android |
+
+---
+
+## Back-end (`Back-endglicoguide`)
+
+```
+Back-endglicoguide/
+├── app.py                  → Ponto de entrada: registra blueprints, inicializa extensões
+├── config.py               → Configurações lidas do .env (DATABASE_URL, JWT_SECRET_KEY)
+├── extensions.py           → Instância única do SQLAlchemy (evita import circular)
+├── requirements.txt        → Dependências Python
+├── Dockerfile              → Imagem da aplicação
+├── docker-compose.yml      → Orquestração: Flask (porta 5001) + PostgreSQL (porta 5432)
+├── entrypoint.sh           → Script de inicialização do container (aplica migrations)
+│
+├── blueprints/             → Rotas da API organizadas por domínio
+│   ├── auth.py             → POST /api/auth/register, POST /api/auth/login
+│   ├── glycemia.py         → GET/POST /api/glycemia
+│   ├── meals.py            → GET/POST /api/meals
+│   └── insulin.py          → POST /api/insulin/calcular (rota principal: foto → IA → bolus)
+│
+├── models/                 → Modelos do banco de dados (SQLAlchemy ORM)
+│   ├── user.py             → Tabela users (id, name, email, password_hash, created_at)
+│   ├── meal.py             → Tabelas meals e meals_items
+│   └── glycemia.py         → Tabela glycemia_records
+│
+├── services/               → Lógica de negócio desacoplada das rotas
+│   ├── openai_service.py   → Integração GPT-4o: análise de imagem, chat, conexão
+│   ├── insulin_service.py  → Cálculo de bolus (refeição + correção)
+│   └── image_service.py    → Upload e salvamento de imagens no disco
+│
+├── migrations/             → Histórico de migrações Alembic
+│   └── versions/
+│       ├── 98fa480c5e8f_criar_tabela_users.py
+│       ├── af8d7394b867_adicionar_senha_ao_usuario.py
+│       └── ba8a0c5d04e4_criar_tabelas_meal_e_glycemia.py
+│
+└── docs/                   → Documentação
+    ├── api.md              → Referência completa da API com exemplos
+    ├── conceitos.md        → Conceitos técnicos aplicados no projeto
+    └── glicoguide estrutura.md  → Este arquivo
+```
+
+### Banco de dados
+
+| Tabela | Descrição |
+|---|---|
+| `users` | Usuários com senha hasheada (Werkzeug) |
+| `meals` | Refeições analisadas pela IA ou inseridas manualmente |
+| `meals_items` | Itens individuais de cada refeição (nome, porção, carboidratos) |
+| `glycemia_records` | Registros de glicemia do usuário |
+
+### Fluxo principal (análise de prato)
+
+```
+App envia foto + glicemia_atual
+        ↓
+POST /api/insulin/calcular
+        ↓
+openai_service → GPT-4o analisa imagem
+        ↓
+Retorna JSON: componentes + carboidratos por item
+        ↓
+insulin_service → calcula bolus de refeição + correção
+        ↓
+Salva Meal + MealItems no banco
+        ↓
+Retorna análise completa + dose de insulina para o app
+```
+
+---
+
+## App Mobile (`glicoguideapp`)
+
+```
+glicoguideapp/
+├── App.tsx                     → Entry point
+├── index.js                    → Registro do componente raiz
+│
+├── src/
+│   ├── context/
+│   │   ├── AuthContext.tsx     → Estado de autenticação (user, token, signIn, signUp, signOut)
+│   │   └── ThemeContext.tsx    → Tema claro/escuro com makeStyles
+│   │
+│   ├── navigation/
+│   │   ├── AppNavigator.tsx    → Raiz: se autenticado → MainTabs, senão → LoginScreen
+│   │   └── HomeStack.tsx       → Stack das sub-telas acessadas a partir da Home
+│   │
+│   ├── screens/                → Uma tela por arquivo
+│   │   ├── LoginScreen.tsx     → Login e Cadastro (tab toggle)
+│   │   ├── HomeScreen.tsx      → Dashboard: stats glicemia + grid de ações
+│   │   ├── ProfileScreen.tsx   → Perfil, GlicoPoints, toggle tema, signOut
+│   │   ├── DadosScreen.tsx     → Gráfico e histórico de glicemia (7 dias)
+│   │   ├── ChatScreen.tsx      → Interface de chat com Glico AI (integração pendente)
+│   │   ├── AnaliseDePratoScreen.tsx → Câmera + análise GPT-4o + cálculo de insulina
+│   │   ├── RelatorioMensalScreen.tsx → Relatório mensal com navegação mês a mês
+│   │   ├── LembretesScreen.tsx → Lembretes de medicação/medição (AsyncStorage)
+│   │   ├── MinhasMetasScreen.tsx   → Metas fixas e personalizadas (AsyncStorage)
+│   │   ├── DiarioScreen.tsx    → Diário com 5 níveis de humor (AsyncStorage)
+│   │   ├── ContarCarboScreen.tsx   → Contador manual + histórico agrupado por dia
+│   │   ├── LojaGlicoScreen.tsx → Loja de gamificação (mock)
+│   │   └── AreaMedicaScreen.tsx → Stats clínicos (mock)
+│   │
+│   ├── services/
+│   │   ├── api.ts              → Cliente HTTP: BASE_URL por ambiente, token Bearer, funções tipadas
+│   │   └── storage.ts          → AsyncStorage: lembretes, diário, metas, histórico de carbo
+│   │
+│   └── theme/
+│       └── themes.ts           → darkTheme e lightTheme
+│
+├── android/                    → Projeto Android nativo
+├── ios/                        → Projeto iOS nativo
+│
+├── README.md                   → Visão geral e comandos rápidos
+├── PROJETO.md                  → Status de implementação e roadmap
+├── BACKEND.md                  → Tarefas pendentes do backend
+└── SETUP.md                    → Setup detalhado em novo computador
+```
+
+### Navegação
+
+```
+AppNavigator (RootStack)
+├── LoginScreen          → tela de entrada (sem autenticação)
+└── MainTabs (5 abas)
+    ├── Início (HomeStack)
+    │   ├── HomeScreen
+    │   ├── AnaliseDePratoScreen
+    │   ├── ContarCarboScreen
+    │   ├── LembretesScreen
+    │   ├── MinhasMetasScreen
+    │   ├── DiarioScreen
+    │   ├── RelatorioMensalScreen
+    │   ├── LojaGlicoScreen
+    │   └── AreaMedicaScreen
+    ├── Dados → DadosScreen
+    ├── Chat  → ChatScreen
+    ├── Saúde → (agrupado)
+    └── Perfil → ProfileScreen
+```
+
+### Serviços da API (`src/services/api.ts`)
+
+| Função | Método | Rota |
+|---|---|---|
+| `login` | POST | `/api/auth/login` |
+| `register` | POST | `/api/auth/register` |
+| `getGlicemia` | GET | `/api/glycemia` |
+| `registrarGlicemia` | POST | `/api/glycemia` |
+| `getMeals` | GET | `/api/meals` |
+| `analisarPrato` | POST | `/api/insulin/calcular` |
+
+---
+
+## Variáveis de Ambiente
+
+### Backend (`.env`)
+
+```env
+OPENAI_API_KEY=sk-...
+DATABASE_URL=postgresql://glicoguide_user:senha@db:5432/glicoguide
+JWT_SECRET_KEY=chave-secreta-longa
+POSTGRES_USER=glicoguide_user
+POSTGRES_PASSWORD=senha
+POSTGRES_DB=glicoguide
+```
+
+### Mobile (`src/services/api.ts`)
+
+```ts
+const DEV_URL  = 'http://<IP_DO_MAC>:5001';   // atualizar conforme rede
+const PROD_URL = 'https://...railway.app';     // atualizar após deploy
+```
+
+---
+
+## Stack Completa
+
+| Camada | Tecnologia |
+|---|---|
+| App mobile | React Native 0.84.1 + TypeScript |
+| Navegação | React Navigation 7 |
+| Estado | Context API (AuthContext, ThemeContext) |
+| Storage local | AsyncStorage 2.1.2 |
+| API client | Fetch nativo |
+| Backend | Python 3.13 + Flask |
+| ORM | SQLAlchemy 2.0 + Flask-Migrate |
+| Banco de dados | PostgreSQL |
+| Autenticação | JWT (Flask-JWT-Extended) |
+| IA | OpenAI GPT-4o (visão) |
+| Infraestrutura | Docker + Docker Compose |
+| Deploy (previsto) | Railway |

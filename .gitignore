@@ -76,6 +76,10 @@ test_auth.py
 *.swo
 *~
 
+# Claude memory
+claude-memory/
+.claude/
+
 # Documentação local
 docs/GlicoFoto - Estrutura de Arquivos do Projeto.md
 

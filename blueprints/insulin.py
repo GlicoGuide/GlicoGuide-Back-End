@@ -9,6 +9,7 @@ insulin_bp = Blueprint('insulin', __name__)
 
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg'}
 
+
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
@@ -17,34 +18,41 @@ def allowed_file(filename):
 @jwt_required()
 def calcular_insulina():
     if 'imagem' not in request.files:
-        return jsonify({"error": "Nenhum arquivo 'imagem' enviado na requisição."}), 400
+        return jsonify({"message": "Nenhum arquivo 'imagem' enviado na requisição."}), 400
 
     file = request.files['imagem']
 
     if file.filename == '':
-        return jsonify({"error": "Nenhum arquivo selecionado."}), 400
+        return jsonify({"message": "Nenhum arquivo selecionado."}), 400
 
     if not allowed_file(file.filename):
-        return jsonify({"error": "Tipo de arquivo não permitido. Apenas PNG, JPG e JPEG são aceitos."}), 400
+        return jsonify({"message": "Tipo de arquivo não permitido. Apenas PNG, JPG e JPEG são aceitos."}), 400
 
-    glicemia_atual = request.form.get('glicemia_atual')
-    if not glicemia_atual:
-        return jsonify({"error": "Campo 'glicemia_atual' é obrigatório."}), 400
+    glicemia_atual_raw = request.form.get('glicemia_atual')
+    if not glicemia_atual_raw:
+        return jsonify({"message": "Campo 'glicemia_atual' é obrigatório."}), 400
 
     try:
-        glicemia_atual = float(glicemia_atual)
+        glicemia_atual = float(glicemia_atual_raw)
+        if glicemia_atual <= 0:
+            return jsonify({"message": "O valor de 'glicemia_atual' deve ser positivo."}), 400
+
         glicemia_alvo = float(request.form.get('glicemia_alvo', 100))
         ratio_carb = float(request.form.get('ratio_carb', 15))
         fator_correcao = float(request.form.get('fator_correcao', 40))
+
+        peso_prato_raw = request.form.get('peso_prato_g')
+        peso_prato_g = float(peso_prato_raw) if peso_prato_raw else None
+
     except ValueError:
-        return jsonify({"error": "Parâmetros numéricos inválidos."}), 400
+        return jsonify({"message": "Parâmetros numéricos inválidos."}), 400
 
     try:
         image_data = file.read()
-        analysis = analyze_meal_image(image_data)
+        analysis = analyze_meal_image(image_data, peso_prato_g=peso_prato_g)
 
         if not analysis:
-            return jsonify({"error": "Falha ao analisar a imagem com a OpenAI."}), 500
+            return jsonify({"message": "Falha ao analisar a imagem com a OpenAI."}), 500
 
         total_carbs = analysis.get('total_carboidratos_g', 0)
         insulina = calcular_bolus(
@@ -59,7 +67,9 @@ def calcular_insulina():
         meal = Meal(
             user_id=user_id,
             total_carboidratos_g=total_carbs,
-            bolus_total_u=insulina['bolus_total_u']
+            bolus_total_u=insulina['bolus_total_u'],
+            glicemia_atual_mgdl=glicemia_atual,
+            peso_prato_g=peso_prato_g
         )
         db.session.add(meal)
         db.session.flush()
@@ -82,4 +92,5 @@ def calcular_insulina():
         }), 200
 
     except Exception as e:
-        return jsonify({"error": f"Erro interno do servidor: {str(e)}"}), 500
+        db.session.rollback()
+        return jsonify({"message": f"Erro interno do servidor: {str(e)}"}), 500
