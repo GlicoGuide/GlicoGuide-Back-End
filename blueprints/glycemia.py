@@ -2,6 +2,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from extensions import db
 from models.glycemia import GlycemiaRecord
+from blueprints.pontos import creditar_pontos
 
 glycemia_bp = Blueprint('glycemia', __name__)
 
@@ -53,6 +54,7 @@ def registrar_glicemia():
 
     registro = GlycemiaRecord(user_id=user_id, valor_mgdl=valor)
     db.session.add(registro)
+    creditar_pontos(user_id, 'glicemia')
     db.session.commit()
 
     alerta = classificar_glicemia(valor)

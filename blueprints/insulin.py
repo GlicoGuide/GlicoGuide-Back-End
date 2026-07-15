@@ -4,6 +4,7 @@ from extensions import db
 from models.meal import Meal, MealItem
 from services.openai_service import analyze_meal_image
 from services.insulin_service import calcular_bolus
+from blueprints.pontos import creditar_pontos
 
 insulin_bp = Blueprint('insulin', __name__)
 
@@ -72,7 +73,7 @@ def calcular_insulina():
             peso_prato_g=peso_prato_g
         )
         db.session.add(meal)
-        db.session.flush()
+        db.session.flush()  # precisa do meal.id antes do commit pra linkar os MealItem
 
         for item in analysis.get('componentes', []):
             db.session.add(MealItem(
@@ -82,6 +83,7 @@ def calcular_insulina():
                 carboidratos_g=item['carboidratos_g']
             ))
 
+        creditar_pontos(user_id, 'prato')
         db.session.commit()
 
         return jsonify({

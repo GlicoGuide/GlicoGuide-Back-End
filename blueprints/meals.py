@@ -24,7 +24,7 @@ def criar_refeicao():
         peso_prato_g=data.get('peso_prato_g'),
     )
     db.session.add(meal)
-    db.session.flush()
+    db.session.flush()  # gera o meal.id sem commitar ainda, precisa dele pros MealItem
 
     for item in data.get('componentes', []):
         db.session.add(MealItem(
