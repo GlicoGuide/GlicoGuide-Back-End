@@ -3,4 +3,5 @@ echo "Rodando migrations..."
 flask db upgrade
 
 echo "Iniciando servidor..."
-exec flask --app app run --host=0.0.0.0 --port=5001
+# PORT é injetada dinamicamente pelo Railway em produção; 5001 é o default local/Docker.
+exec gunicorn --bind "0.0.0.0:${PORT:-5001}" app:app

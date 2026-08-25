@@ -102,4 +102,4 @@ docs/GlicoFoto - Estrutura de Arquivos do Projeto.md
 # Environment variables
 .env
 .env.*
-.env.example
+!.env.example
