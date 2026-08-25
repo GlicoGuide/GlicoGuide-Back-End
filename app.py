@@ -43,6 +43,7 @@ from models.user import User       # noqa: F401
 from models.meal import Meal       # noqa: F401
 from models.glycemia import GlycemiaRecord  # noqa: F401
 from models.pontos import PontosEvento      # noqa: F401
+from models.vinculo_medico_paciente import VinculoMedicoPaciente  # noqa: F401
 
 
 @app.route('/')

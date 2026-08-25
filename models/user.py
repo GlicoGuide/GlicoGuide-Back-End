@@ -23,6 +23,12 @@ class User(db.Model):
 
     created_at           = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
+    # Preparação para a funcionalidade médico-paciente (ver spec.md, Tarefa 3).
+    # Ainda sem rota/tela usando isso — só schema, pra não exigir migration
+    # destrutiva quando a feature for implementada de verdade. Valores
+    # esperados a nível de aplicação: 'paciente' | 'medico'.
+    tipo_usuario         = db.Column(db.String(20), nullable=False, server_default='paciente')
+
     def set_password(self, password: str) -> None:
         self.password = generate_password_hash(password)
 
