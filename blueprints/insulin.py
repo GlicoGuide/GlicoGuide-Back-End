@@ -3,7 +3,12 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from extensions import db
 from models.meal import Meal, MealItem
 from services.openai_service import analyze_meal_image
-from services.insulin_service import calcular_bolus
+from services.insulin_service import (
+    calcular_bolus,
+    validar_parametros_clinicos,
+    avaliar_confiabilidade,
+    ParametroClinicoInvalido,
+)
 from blueprints.pontos import creditar_pontos
 
 insulin_bp = Blueprint('insulin', __name__)
@@ -49,6 +54,11 @@ def calcular_insulina():
         return jsonify({"message": "Parâmetros numéricos inválidos."}), 400
 
     try:
+        validar_parametros_clinicos(ratio_carb, fator_correcao)
+    except ParametroClinicoInvalido as e:
+        return jsonify({"message": str(e)}), 400
+
+    try:
         image_data = file.read()
         analysis = analyze_meal_image(image_data, peso_prato_g=peso_prato_g)
 
@@ -63,6 +73,9 @@ def calcular_insulina():
             ratio_carb=ratio_carb,
             fator_correcao=fator_correcao
         )
+
+        confiabilidade = avaliar_confiabilidade(total_carbs, insulina['bolus_total_u'])
+        resultado_confiavel = not confiabilidade['confianca_baixa'] and not confiabilidade['requer_confirmacao']
 
         user_id = int(get_jwt_identity())
         meal = Meal(
@@ -83,14 +96,20 @@ def calcular_insulina():
                 carboidratos_g=item['carboidratos_g']
             ))
 
-        creditar_pontos(user_id, 'prato')
+        # Refeições sinalizadas como pouco confiáveis não geram pontos: evita
+        # premiar o usuário por um número que ele ainda precisa confirmar.
+        if resultado_confiavel:
+            creditar_pontos(user_id, 'prato')
+
         db.session.commit()
 
         return jsonify({
             "message": "Cálculo realizado com sucesso.",
             "meal_id": meal.id,
             "analise_refeicao": analysis,
-            "calculo_insulina": insulina
+            "calculo_insulina": insulina,
+            "confianca_baixa": confiabilidade['confianca_baixa'],
+            "requer_confirmacao": confiabilidade['requer_confirmacao'],
         }), 200
 
     except Exception as e:
