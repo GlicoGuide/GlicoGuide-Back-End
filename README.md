@@ -43,8 +43,7 @@ Back-endglicoguide/
 │
 ├── services/
 │   ├── openai_service.py   → GPT-4o: análise de imagem + chat
-│   ├── insulin_service.py  → Cálculo de bolus
-│   └── image_service.py    → Upload de imagens (não usado atualmente — fotos não são persistidas)
+│   └── insulin_service.py  → Cálculo de bolus + validação de faixas clínicas
 │
 ├── migrations/             → Histórico de migrações Alembic
 │

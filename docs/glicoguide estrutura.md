@@ -42,8 +42,7 @@ Back-endglicoguide/
 │
 ├── services/               → Lógica de negócio desacoplada das rotas
 │   ├── openai_service.py   → Integração GPT-4o: análise de imagem, chat, conexão
-│   ├── insulin_service.py  → Cálculo de bolus (refeição + correção)
-│   └── image_service.py    → Upload e salvamento de imagens no disco (não usado — fotos não são persistidas)
+│   └── insulin_service.py  → Cálculo de bolus (refeição + correção) + validação de faixas clínicas
 │
 ├── migrations/             → Histórico de migrações Alembic (uma cadeia linear, um head só)
 │
